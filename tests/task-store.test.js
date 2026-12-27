@@ -286,6 +286,114 @@ test('serializeState and parseState round-trip tasks', function () {
   assert.deepStrictEqual(JSON.parse(Store.serializeState(null)).tasks, []);
 });
 
+test('exportPayload includes metadata and clones tasks', function () {
+  var tasks = Store.seedTasks();
+  var payload = Store.exportPayload(tasks, { now: NOW });
+  assert.strictEqual(payload.app, 'orca-demo-board');
+  assert.strictEqual(payload.version, 1);
+  assert.strictEqual(payload.exportedAt, NOW);
+  assert.strictEqual(payload.tasks.length, 6);
+  assert.deepStrictEqual(payload.tasks, tasks);
+  assert.notStrictEqual(payload.tasks[0], tasks[0]);
+  payload.tasks[0].title = 'changed';
+  assert.notStrictEqual(tasks[0].title, 'changed');
+  assert.deepStrictEqual(Store.exportPayload(null, { now: NOW }).tasks, []);
+});
+
+test('serializeExport writes pretty JSON with a trailing newline', function () {
+  var tasks = Store.seedTasks();
+  var json = Store.serializeExport(tasks, { now: NOW });
+  assert.ok(/\n$/.test(json));
+  assert.ok(json.indexOf('\n  "tasks"') !== -1);
+  var parsed = JSON.parse(json);
+  assert.strictEqual(parsed.exportedAt, NOW);
+  assert.strictEqual(parsed.tasks.length, 6);
+});
+
+test('importState accepts the exported format', function () {
+  var tasks = Store.seedTasks();
+  var json = Store.serializeExport(tasks, { now: NOW });
+  var state = Store.importState(json);
+  assert.deepStrictEqual(state.tasks, tasks);
+});
+
+test('importState accepts legacy arrays and normalizes defaults', function () {
+  var raw = JSON.stringify([
+    {
+      title: '  Imported task  ',
+      description: '  from a file  ',
+      status: 'done',
+      priority: 'high',
+      category: '   ',
+      createdAt: '2026-01-01T00:00:00.000Z'
+    }
+  ]);
+  var state = Store.importState(raw);
+  assert.strictEqual(state.tasks.length, 1);
+  var task = state.tasks[0];
+  assert.ok(/^task-/.test(task.id));
+  assert.strictEqual(task.title, 'Imported task');
+  assert.strictEqual(task.description, 'from a file');
+  assert.strictEqual(task.status, 'done');
+  assert.strictEqual(task.priority, 'high');
+  assert.strictEqual(task.category, '一般');
+  assert.strictEqual(task.createdAt, '2026-01-01T00:00:00.000Z');
+  assert.strictEqual(task.updatedAt, '2026-01-01T00:00:00.000Z');
+});
+
+test('importState trims ids and gives missing fields unique defaults', function () {
+  var raw = JSON.stringify([
+    { id: '  keep-me  ', title: 'First' },
+    { title: 'Second without id' }
+  ]);
+  var state = Store.importState(raw);
+  assert.strictEqual(state.tasks[0].id, 'keep-me');
+  assert.strictEqual(state.tasks[0].status, 'todo');
+  assert.strictEqual(state.tasks[0].priority, 'medium');
+  assert.ok(state.tasks[1].id);
+  assert.notStrictEqual(state.tasks[1].id, state.tasks[0].id);
+  assert.ok(/^task-/.test(state.tasks[1].id));
+  assert.ok(state.tasks[1].createdAt);
+  assert.strictEqual(state.tasks[1].updatedAt, state.tasks[1].createdAt);
+});
+
+test('importState preserves an intentionally empty board', function () {
+  assert.deepStrictEqual(Store.importState('{"version":1,"tasks":[]}'), { tasks: [] });
+  assert.deepStrictEqual(Store.importState('[]'), { tasks: [] });
+});
+
+test('importState rejects empty or non-JSON input', function () {
+  expectThrow(function () { Store.importState(''); }, /匯入檔案是空的/);
+  expectThrow(function () { Store.importState('   '); }, /匯入檔案是空的/);
+  expectThrow(function () { Store.importState(null); }, /匯入檔案是空的/);
+  expectThrow(function () { Store.importState('{not json'); }, /不是有效的 JSON/);
+  expectThrow(function () { Store.importState('{}'); }, /缺少 tasks 陣列/);
+  expectThrow(function () { Store.importState('{"tasks":"nope"}'); }, /缺少 tasks 陣列/);
+  expectThrow(function () { Store.importState('null'); }, /缺少 tasks 陣列/);
+  expectThrow(function () { Store.importState('42'); }, /缺少 tasks 陣列/);
+});
+
+test('importState rejects invalid tasks with a row number', function () {
+  expectThrow(function () {
+    Store.importState(JSON.stringify({ tasks: [{ title: 'ok' }, { title: '   ' }] }));
+  }, /第 2 筆任務：任務標題不能空白/);
+  expectThrow(function () {
+    Store.importState(JSON.stringify({ tasks: [null] }));
+  }, /第 1 筆任務：任務格式無效/);
+  expectThrow(function () {
+    Store.importState(JSON.stringify({ tasks: [{ title: 'ok', status: 'blocked' }] }));
+  }, /第 1 筆任務：無效的任務狀態/);
+  expectThrow(function () {
+    Store.importState(JSON.stringify({ tasks: [{ title: 'ok', priority: 'urgent' }] }));
+  }, /第 1 筆任務：無效的優先級/);
+  expectThrow(function () {
+    Store.importState(JSON.stringify({ tasks: [{ id: 'dup', title: 'A' }, { id: 'dup', title: 'B' }] }));
+  }, /第 2 筆任務：任務 id 重複/);
+  expectThrow(function () {
+    Store.importState(JSON.stringify({ tasks: [{ title: new Array(140).join('x') }] }));
+  }, /第 1 筆任務：任務標題不可超過 120/);
+});
+
 function ids(tasks) {
   return tasks.map(function (task) {
     return task.id;

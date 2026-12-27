@@ -386,6 +386,85 @@
     return JSON.stringify({ version: VERSION, tasks: tasks });
   }
 
+  function exportPayload(tasks, options) {
+    var list = Array.isArray(tasks) ? tasks : [];
+    return {
+      app: 'orca-demo-board',
+      version: VERSION,
+      exportedAt: resolveNow(options),
+      tasks: list.map(function (task) {
+        return Object.assign({}, task);
+      })
+    };
+  }
+
+  function serializeExport(tasks, options) {
+    return JSON.stringify(exportPayload(tasks, options), null, 2) + '\n';
+  }
+
+  function importState(raw) {
+    var text = typeof raw === 'string' ? raw.trim() : '';
+    if (!text) {
+      throw new Error('匯入檔案是空的');
+    }
+
+    var parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      throw new Error('匯入檔案不是有效的 JSON');
+    }
+
+    var list = null;
+    if (Array.isArray(parsed)) {
+      list = parsed;
+    } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.tasks)) {
+      list = parsed.tasks;
+    }
+    if (!list) {
+      throw new Error('匯入檔案缺少 tasks 陣列');
+    }
+
+    var now = resolveNow();
+    var seen = {};
+    var result = [];
+    var i;
+    for (i = 0; i < list.length; i += 1) {
+      var item = list[i];
+      try {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          throw new Error('任務格式無效');
+        }
+        var title = cleanTitle(item.title);
+        var status = item.status == null ? 'todo' : item.status;
+        validateStatus(status);
+        var priority = item.priority == null ? 'medium' : item.priority;
+        validatePriority(priority);
+        var id = isNonEmptyString(item.id) ? String(item.id).trim() : createId();
+        if (seen[id]) {
+          throw new Error('任務 id 重複：' + id);
+        }
+        seen[id] = true;
+        var createdAt = isNonEmptyString(item.createdAt) ? item.createdAt : now;
+        var updatedAt = isNonEmptyString(item.updatedAt) ? item.updatedAt : createdAt;
+        result.push({
+          id: id,
+          title: title,
+          description: cleanDescription(item.description),
+          status: status,
+          priority: priority,
+          category: cleanCategory(item.category),
+          createdAt: createdAt,
+          updatedAt: updatedAt
+        });
+      } catch (error) {
+        throw new Error('第 ' + (i + 1) + ' 筆任務：' + error.message);
+      }
+    }
+
+    return { tasks: result };
+  }
+
   return {
     VERSION: VERSION,
     STORAGE_KEY: STORAGE_KEY,
@@ -407,6 +486,9 @@
     getStats: getStats,
     normalizeTask: normalizeTask,
     parseState: parseState,
-    serializeState: serializeState
+    serializeState: serializeState,
+    exportPayload: exportPayload,
+    serializeExport: serializeExport,
+    importState: importState
   };
 });

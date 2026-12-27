@@ -9,6 +9,9 @@
   var statusFilter = document.getElementById('status-filter');
   var priorityFilter = document.getElementById('priority-filter');
   var clearFiltersButton = document.getElementById('clear-filters');
+  var exportButton = document.getElementById('export-json');
+  var importButton = document.getElementById('import-json');
+  var importFileInput = document.getElementById('import-file');
   var resetDemoButton = document.getElementById('reset-demo');
   var addTaskButton = document.getElementById('add-task');
   var visibleSummary = document.getElementById('visible-summary');
@@ -166,6 +169,13 @@
     }
   }
 
+  function resetFilterControls() {
+    filters = { query: '', status: 'all', priority: 'all' };
+    searchInput.value = '';
+    priorityFilter.value = 'all';
+    syncStatusButtons();
+  }
+
   /* ------------------------------------------------------------------------
      Toast
      ------------------------------------------------------------------------ */
@@ -180,9 +190,10 @@
     }, 180);
   }
 
-  function showToast(message, actionLabel, onAction) {
+  function showToast(message, actionLabel, onAction, tone) {
     window.clearTimeout(toastTimer);
     toastActionHandler = typeof onAction === 'function' ? onAction : null;
+    toast.classList.toggle('toast--error', tone === 'error');
     toastMessage.textContent = message;
     if (actionLabel && toastActionHandler) {
       toastAction.textContent = actionLabel;
@@ -520,20 +531,14 @@
   });
 
   clearFiltersButton.addEventListener('click', function () {
-    filters = { query: '', status: 'all', priority: 'all' };
-    searchInput.value = '';
-    priorityFilter.value = 'all';
-    syncStatusButtons();
+    resetFilterControls();
     render();
   });
 
   resetDemoButton.addEventListener('click', function () {
     var snapshot = tasks;
     tasks = Store.seedTasks();
-    filters = { query: '', status: 'all', priority: 'all' };
-    searchInput.value = '';
-    priorityFilter.value = 'all';
-    syncStatusButtons();
+    resetFilterControls();
     persist();
     render();
     showToast('已重設為範例任務', '復原', function () {
@@ -542,6 +547,78 @@
       render();
       showToast('已還原先前的看板');
     });
+  });
+
+  function buildExportFileName() {
+    var now = new Date();
+    function pad(value) {
+      return (value < 10 ? '0' : '') + value;
+    }
+    return 'orca-demo-board-' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + '.json';
+  }
+
+  function handleExport() {
+    try {
+      var json = Store.serializeExport(tasks);
+      var blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = buildExportFileName();
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+      showToast('已匯出 ' + tasks.length + ' 個任務');
+    } catch (error) {
+      showToast('匯出失敗：' + (error && error.message ? error.message : '未知錯誤'), null, null, 'error');
+    }
+  }
+
+  function handleImportFile(file) {
+    if (!file) {
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var imported = Store.importState(String(reader.result));
+        var snapshot = tasks;
+        tasks = imported.tasks;
+        resetFilterControls();
+        persist();
+        render();
+        showToast('已匯入 ' + tasks.length + ' 個任務', '復原', function () {
+          tasks = snapshot;
+          persist();
+          render();
+          showToast('已還原先前的看板');
+        });
+      } catch (error) {
+        showToast('匯入失敗：' + (error && error.message ? error.message : '檔案格式不正確'), null, null, 'error');
+      }
+    };
+    reader.onerror = function () {
+      showToast('匯入失敗：無法讀取檔案', null, null, 'error');
+    };
+    reader.readAsText(file);
+  }
+
+  exportButton.addEventListener('click', handleExport);
+
+  importButton.addEventListener('click', function () {
+    importFileInput.value = '';
+    importFileInput.click();
+  });
+
+  importFileInput.addEventListener('change', function () {
+    var file = importFileInput.files && importFileInput.files[0];
+    if (file) {
+      handleImportFile(file);
+    }
+    importFileInput.value = '';
   });
 
   /* ------------------------------------------------------------------------

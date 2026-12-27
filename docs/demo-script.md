@@ -15,7 +15,7 @@ npm run check
 git status --short --branch
 ```
 
-預期：`main` 乾淨、21 + 12 個測試全部通過、`npm run dev` 可開啟看板。
+預期：`main` 乾淨、29 + 12 個測試全部通過、`npm run dev` 可開啟看板。
 
 > 若終端機的 `node -v` 是 v10，本專案仍可直接執行；想用較新版本時再切換版本管理器或調整 `PATH`。
 
