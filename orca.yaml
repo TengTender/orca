@@ -1,0 +1,18 @@
+# Orca project defaults for the demo board.
+# Docs: https://orca.dev/docs/model/orca-yaml
+scripts:
+  setup: |
+    node scripts/setup.js
+  archive: |
+    echo "Archived Orca Demo Board workspace"
+
+setupAgentStartupPolicy: wait-for-setup
+
+defaultTabs:
+  - title: Agent
+  - title: Dev Server
+    command: npm run dev
+  - title: Git status
+    command: git status --short
+
+# No dependencies to share: the demo runs on Node's standard library alone.

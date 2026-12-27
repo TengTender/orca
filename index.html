@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Orca Demo Board — 一個零依賴的任務看板，用來體驗 Orca 的 worktree、AI agent、Diff 審查與交付流程。">
+    <meta name="theme-color" content="#f4f0e8">
+    <title>Orca Demo Board</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%231e2420'/%3E%3Cpath d='M10 29c4-9 10-13 17-12 5 1 8 5 9 10-4-2-7-2-10 0-4 2-7 6-8 10-4-1-7-4-8-8Z' fill='%23f4f0e8'/%3E%3Ccircle cx='30' cy='21' r='2' fill='%23df5a36'/%3E%3C/svg%3E">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('orca-demo-theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+        } catch (error) {
+          /* localStorage may be unavailable; keep the default light theme. */
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="src/styles.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Orca Demo Board 首頁">
+          <span class="brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" focusable="false">
+              <rect width="48" height="48" rx="14" fill="currentColor"></rect>
+              <path d="M10 29c4-9 10-13 17-12 5 1 8 5 9 10-4-2-7-2-10 0-4 2-7 6-8 10-4-1-7-4-8-8Z" fill="var(--brand-mark-fill)"></path>
+              <circle cx="30" cy="21" r="2" fill="var(--brand-mark-dot)"></circle>
+            </svg>
+          </span>
+          <span class="brand__text">
+            <span class="eyebrow">Agent Development Environment · Demo</span>
+            <strong>Orca Demo Board</strong>
+          </span>
+        </a>
+        <div class="topbar__actions">
+          <span class="status-pill">
+            <span class="status-pill__dot" aria-hidden="true"></span>
+            本機示範
+          </span>
+          <button class="icon-button" id="theme-toggle" type="button" aria-label="切換淺色或深色主題" title="切換主題">
+            <span id="theme-icon" aria-hidden="true">☾</span>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero__copy">
+            <p class="kicker">WORKTREE-NATIVE TASK BOARD</p>
+            <h2 id="hero-title">把一個小看板，<br><span>變成你的 Orca<br>開發遊樂場。</span></h2>
+            <p class="hero__lede">
+              這是一個零依賴的示範專案：沒有建置流程、沒有 npm 套件，只有乾淨的 HTML、CSS 與 JavaScript。
+              用它開幾個獨立 worktree，讓不同 Agent 並行實作、比較 Diff，再親手交付一個功能。
+            </p>
+            <div class="hero__meta">
+              <span class="meta-chip">零依賴</span>
+              <span class="meta-chip">原生 <code>&lt;dialog&gt;</code></span>
+              <span class="meta-chip">LocalStorage 持久化</span>
+              <span class="meta-chip">RWD + 深色模式</span>
+            </div>
+          </div>
+
+          <aside class="hero-card" aria-label="看板完成進度">
+            <div class="hero-card__head">
+              <div>
+                <p class="eyebrow">DELIVERY PROGRESS</p>
+                <h3>目前完成度</h3>
+              </div>
+              <strong class="hero-card__rate" id="hero-rate">0%</strong>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="任務完成度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hero-progressbar">
+              <div class="progress-fill" id="hero-progress"></div>
+            </div>
+            <p class="hero-card__summary" id="hero-summary">載入中…</p>
+            <div class="hero-card__grid">
+              <div>
+                <span>待辦</span>
+                <strong id="hero-todo">0</strong>
+              </div>
+              <div>
+                <span>進行中</span>
+                <strong id="hero-progress-count">0</strong>
+              </div>
+              <div>
+                <span>已完成</span>
+                <strong id="hero-done">0</strong>
+              </div>
+            </div>
+            <p class="hero-card__hint">
+              <span aria-hidden="true">⌘</span> 提示：按 <kbd>N</kbd> 新增任務、按 <kbd>/</kbd> 搜尋、拖曳卡片即可改變狀態。
+            </p>
+          </aside>
+        </section>
+
+        <section class="stats-grid" aria-label="任務統計">
+          <article class="stat-card stat-card--total">
+            <span class="stat-card__label">總任務</span>
+            <strong class="stat-card__value" id="stat-total">0</strong>
+            <span class="stat-card__hint">目前看板上的全部任務</span>
+          </article>
+          <article class="stat-card stat-card--todo">
+            <span class="stat-card__label">待辦</span>
+            <strong class="stat-card__value" id="stat-todo">0</strong>
+            <span class="stat-card__hint">等待認領與開始</span>
+          </article>
+          <article class="stat-card stat-card--progress">
+            <span class="stat-card__label">進行中</span>
+            <strong class="stat-card__value" id="stat-progress">0</strong>
+            <span class="stat-card__hint">Agent 正在處理</span>
+          </article>
+          <article class="stat-card stat-card--done">
+            <span class="stat-card__label">已完成</span>
+            <strong class="stat-card__value" id="stat-done">0</strong>
+            <span class="stat-card__hint">可以進入 Diff 審查</span>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="篩選與新增任務">
+          <div class="search-box">
+            <span class="search-box__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+                <path d="m16 16 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <label class="sr-only" for="search-input">搜尋任務</label>
+            <input id="search-input" type="search" placeholder="搜尋標題、描述或分類…" autocomplete="off">
+            <kbd class="search-box__kbd" aria-hidden="true">/</kbd>
+          </div>
+
+          <div class="toolbar__controls">
+            <div class="segmented" id="status-filter" role="group" aria-label="依狀態篩選">
+              <button type="button" class="segmented__button is-active" data-status="all" aria-pressed="true">全部</button>
+              <button type="button" class="segmented__button" data-status="todo" aria-pressed="false">待辦</button>
+              <button type="button" class="segmented__button" data-status="in_progress" aria-pressed="false">進行中</button>
+              <button type="button" class="segmented__button" data-status="done" aria-pressed="false">已完成</button>
+            </div>
+
+            <label class="select-wrap">
+              <span class="sr-only">依優先級篩選</span>
+              <select id="priority-filter">
+                <option value="all">所有優先級</option>
+                <option value="high">高優先級</option>
+                <option value="medium">中優先級</option>
+                <option value="low">低優先級</option>
+              </select>
+            </label>
+
+            <button type="button" class="text-button" id="clear-filters" hidden>清除篩選</button>
+            <button type="button" class="ghost-button" id="reset-demo">重設範例</button>
+            <button type="button" class="primary-button" id="add-task">
+              <span aria-hidden="true">＋</span> 新增任務
+            </button>
+          </div>
+        </section>
+
+        <div class="board-status" aria-live="polite">
+          <p id="visible-summary">顯示全部任務</p>
+          <span id="filter-summary"></span>
+        </div>
+
+        <section class="board" id="board" aria-label="任務看板"></section>
+
+        <noscript>
+          <p class="noscript">這個示範需要 JavaScript 才能操作看板，請在瀏覽器啟用 JavaScript。</p>
+        </noscript>
+      </main>
+
+      <footer class="footer">
+        <p>Orca Demo Board · 為 <a href="https://orca.dev/docs" target="_blank" rel="noreferrer">Orca ADE</a> 的 worktree 工作流而生的零依賴示範。</p>
+        <p class="footer__shortcuts"><kbd>N</kbd> 新增任務 · <kbd>/</kbd> 搜尋 · <kbd>Esc</kbd> 關閉對話框</p>
+      </footer>
+    </div>
+
+    <dialog class="task-dialog" id="task-dialog" aria-labelledby="dialog-title">
+      <form class="task-form" id="task-form" novalidate>
+        <div class="task-form__header">
+          <div>
+            <p class="eyebrow">TASK DETAILS</p>
+            <h2 id="dialog-title">新增任務</h2>
+          </div>
+          <button type="button" class="icon-button" id="dialog-close" aria-label="關閉對話框" title="關閉">
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+
+        <label class="field">
+          <span class="field__label">標題 <em aria-hidden="true">*</em></span>
+          <input id="task-title" name="title" type="text" maxlength="120" required autocomplete="off" placeholder="例如：新增任務匯出功能">
+          <small class="field__error" id="title-error" role="alert" hidden></small>
+        </label>
+
+        <label class="field">
+          <span class="field__label">描述</span>
+          <textarea id="task-description" name="description" rows="3" maxlength="600" placeholder="補充背景、限制或驗收條件…"></textarea>
+        </label>
+
+        <div class="field-grid">
+          <label class="field">
+            <span class="field__label">狀態</span>
+            <select id="task-status" name="status"></select>
+          </label>
+          <label class="field">
+            <span class="field__label">優先級</span>
+            <select id="task-priority" name="priority"></select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field__label">分類</span>
+          <input id="task-category" name="category" type="text" list="category-options" maxlength="24" placeholder="功能、設計、測試…">
+          <datalist id="category-options"></datalist>
+        </label>
+
+        <div class="task-form__actions">
+          <button type="button" class="ghost-button" id="dialog-cancel">取消</button>
+          <button type="submit" class="primary-button" id="dialog-submit">新增任務</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-message"></span>
+      <button type="button" class="toast__action" id="toast-action" hidden></button>
+    </div>
+
+    <script src="src/task-store.js"></script>
+    <script src="src/app.js"></script>
+  </body>
+</html>
