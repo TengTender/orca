@@ -35,6 +35,7 @@
 - 拖曳卡片改變狀態，或使用卡片上的「開始 / 完成 / 退回 / 重開」按鈕
 - 依狀態、優先級篩選，並可搜尋標題、描述與分類
 - 完成率、各狀態數量統計
+- 匯出 / 匯入 JSON：匯出檔含版本與時間戳；匯入時嚴格驗證格式、逐筆回報錯誤，成功後可立即復原
 - 淺色 / 深色主題切換（跟隨系統偏好，也可手動切換並記住選擇）
 - 原生 `<dialog>` 新增 / 編輯表單、表單驗證與錯誤提示
 - 響應式版面，手機寬度不會水平溢出
@@ -57,7 +58,7 @@ npm run dev
 其他指令：
 
 ```bash
-npm test        # 21 個 state/store 測試 + 12 個 HTTP 測試
+npm test        # 29 個 state/store 測試 + 12 個 HTTP 測試
 npm run check   # 語法檢查 + 完整測試
 npm run start   # 同 npm run dev
 ```
@@ -78,6 +79,8 @@ curl http://localhost:4173/api/health
 | 編輯 / 刪除 | 卡片右下角的鉛筆 / 叉號按鈕；刪除後可按 toast 的「復原」 |
 | 搜尋 | 工具列搜尋框，或按 <kbd>/</kbd> 聚焦 |
 | 篩選 | 狀態 segmented control + 優先級下拉選單；可一鍵「清除篩選」 |
+| 匯出 JSON | 工具列「匯出 JSON」，下載 `orca-demo-board-YYYY-MM-DD.json` |
+| 匯入 JSON | 工具列「匯入 JSON」選擇檔案；成功後可復原，失敗會顯示具體原因 |
 | 重設示範 | 工具列「重設範例」，重設後可立即復原 |
 | 主題 | 右上角主題按鈕；選擇會存在 `localStorage` |
 
@@ -93,7 +96,7 @@ curl http://localhost:4173/api/health
 ├── server.js                # Node 標準庫靜態伺服器 + /api/health + port 自動遞增
 ├── scripts/setup.js         # orca.yaml setup 腳本：建立 .env.local
 ├── tests/
-│   ├── task-store.test.js   # 21 個狀態邏輯測試（Node assert）
+│   ├── task-store.test.js   # 29 個狀態邏輯測試（Node assert）
 │   └── server.test.js       # 12 個 HTTP 測試（Node http）
 ├── orca.yaml                # Orca setup、預設分頁與啟動策略
 ├── .worktreeinclude         # 新 worktree 要複製的本機 ignored 檔案
@@ -125,6 +128,37 @@ curl http://localhost:4173/api/health
 ```
 
 `localStorage` key 是 `orca-demo-board:v1`。`parseState()` 會處理損壞的 JSON、舊版陣列格式、缺欄位、非法 status/priority，以及過長文字；`serializeState()` 則固定寫入 `{ version: 1, tasks }`。
+
+### JSON 匯出 / 匯入格式
+
+工具列的「匯出 JSON」會產生如下格式的檔案：
+
+```json
+{
+  "app": "orca-demo-board",
+  "version": 1,
+  "exportedAt": "2026-12-27T10:00:00.000Z",
+  "tasks": [
+    {
+      "id": "seed-1",
+      "title": "建立專案基線與 Git 倉庫",
+      "description": "...",
+      "status": "done",
+      "priority": "high",
+      "category": "工程",
+      "createdAt": "2026-12-21T02:00:00.000Z",
+      "updatedAt": "2026-12-22T08:30:00.000Z"
+    }
+  ]
+}
+```
+
+匯入由 `Store.importState()` 嚴格驗證，和用於讀取 `localStorage` 的寬鬆 `parseState()` 分開：
+
+- 接受匯出格式、只有 `{ tasks: [...] }` 的物件，或舊版任務陣列；空陣列是合法的空看板。
+- 缺少 `id` 時自動產生；缺少 `status` / `priority` 時預設為 `todo` / `medium`。
+- 空白標題、無效狀態、無效優先級、超長欄位、重複 id 或非物件項目都會被拒絕，錯誤訊息會指出第幾筆任務。
+- 匯入成功會取代目前看板並可透過 toast 復原；失敗不會改動目前資料。
 
 ## 在 Orca 裡使用這個專案
 
@@ -208,7 +242,7 @@ npm run check
 
 目前覆蓋：
 
-- **`task-store.test.js`（21 項）**：建立 / 更新 / 刪除 / 移動、狀態機邊界、輸入驗證、篩選組合、完成率、損壞 localStorage、舊格式遷移、序列化往返。
+- **`task-store.test.js`（29 項）**：建立 / 更新 / 刪除 / 移動、狀態機邊界、輸入驗證、篩選組合、完成率、損壞 localStorage、舊格式遷移、序列化往返、JSON 匯出格式與嚴格匯入驗證。
 - **`server.test.js`（12 項）**：首頁、CSS / JS MIME、`/api/health`、HEAD、路徑穿越、dotfile、不支援的方法、port 被佔用時自動遞增。
 
 ## 設計取捨
@@ -222,10 +256,10 @@ npm run check
 ## 延伸練習
 
 - 新增「截止日期」欄位、逾期標示與排序
-- 匯出 / 匯入 JSON，匯入時重用 `parseState()` 的驗證
+- 為 JSON 匯入新增「合併」模式（保留現有任務，只加入不重複的 id）
 - 用鍵盤把卡片移動到上一個 / 下一個狀態
 - 把 `task-store.js` 的測試覆蓋率再提高，或加入 lint 規則
-- 用 Orca Orchestration 把「匯出功能」拆給主 Agent 與 worker Agent
+- 用 Orca Orchestration 把下一個功能（例如截止日期）拆給主 Agent 與 worker Agent
 - 在 Orca 設定 scheduled automation，每天檢查 `main` 的測試狀態
 
 ## 文件

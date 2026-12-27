@@ -1236,6 +1236,12 @@ code {
   transform: translate(-50%, 0);
 }
 
+.toast.toast--error {
+  border-color: transparent;
+  background: var(--accent-solid);
+  color: var(--accent-solid-ink);
+}
+
 .toast__action {
   padding: 5px 10px;
   border: 1px solid color-mix(in srgb, var(--bg) 40%, transparent);

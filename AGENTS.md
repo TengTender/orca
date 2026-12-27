@@ -16,7 +16,7 @@ There are **no npm dependencies** and no build step. Do not run `npm install` un
 
 - `index.html` — application shell, dialog markup, and theme bootstrap.
 - `src/styles.css` — design tokens, light/dark themes, responsive board layout.
-- `src/task-store.js` — pure state logic exposed as a UMD module (`window.TaskStore` in the browser, `require()` in Node).
+- `src/task-store.js` — pure state logic exposed as a UMD module (`window.TaskStore` in the browser, `require()` in Node), including JSON export/import validation.
 - `src/app.js` — DOM rendering, filtering, drag & drop, dialog, theme, localStorage persistence, toast/undo.
 - `server.js` — Node standard-library static server (serves `index.html`, `src/*`, and `/api/health` only).
 - `tests/task-store.test.js` — unit tests using Node's built-in `assert`.
